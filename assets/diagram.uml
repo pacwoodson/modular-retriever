@@ -1,0 +1,73 @@
+@startuml
+skinparam ParticipantPadding 10
+skinparam BoxPadding 10
+skinparam MaxMessageSize 100
+skinparam SequenceGroupBodyBackgroundColor transparent
+
+box "Extract" #LightBlue
+participant "Source data\n(SQL/JSON/CSV/...)" as RawData
+participant "Ingester" as Ingester
+end box
+
+box "Transform" #LightGreen
+participant "Data\nTransformer" as Transformer
+participant "Chunker" as Chunker
+participant "Semantic\nDerivation" as Semantic
+participant "Embedding\nGenerator" as Embedder
+participant "Vector DB" as VectorDB
+participant "Cache" as Cache
+end box
+
+box "Load" #LightYellow
+participant "Search\nEngine" as Search
+participant "Filter\nGenerator" as FilterGen
+participant "Reranker" as Reranker
+end box
+
+box "Client"
+participant "User" as User
+participant "Evaluator" as Eval
+end box
+
+
+group Ingestion Phase
+
+  RawData -> Ingester: Batch import large database
+  note right of RawData: Only import unprocessed documents
+  RawData -> Ingester: Real time one-by-one import
+  
+  
+  Ingester -> Transformer: Transform data
+  Transformer -> Chunker: Split content
+  Transformer -> Semantic: Derive chunks
+  Transformer -> Embedder: Create embeddings
+  Transformer -> VectorDB: Store points
+  note right of Transformer: One point per chunk\nMultiple vectors for each [chunk_type  + semantic_type + embedding_model]
+  Transformer -> Cache: Cache transformation
+end group
+
+group Retrieval Phase
+    User -> Search: Search
+    note over Search: Send text query along with\nparameters and filter
+    Search -> FilterGen: Generate filters
+    note right: Use classifier or LLM to\ngenerate clauses
+
+    Search -> Transformer: Transform query
+    Transformer -> Search: Query vectors
+    Search -> VectorDB: Similarity search
+    Search -> Reranker: Sort results
+    Search -> RawData: Get source documents
+    
+    Search --> User: Best similar documents
+end group
+
+group Evaluation Phase
+    Eval -> Search: Test queries
+    note over Search: Try different strategies
+     Eval --> Eval: Accuracy metrics
+    note left: Compare results\nwith test dataset.\nStrategies leaderboard.
+end group
+
+
+
+@enduml
